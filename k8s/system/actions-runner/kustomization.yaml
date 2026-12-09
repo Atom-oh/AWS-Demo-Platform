@@ -4,6 +4,7 @@ namespace: actions-runner-system
 resources:
   - ai-keys-externalsecret.yaml
   - claude-runner-sa.yaml
+  - bedrock-review-runner-sa.yaml
 configMapGenerator:
   - name: demo-platform-ohmy-kiro-compat-f96ae62f9c7c
     files:

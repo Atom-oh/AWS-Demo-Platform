@@ -1,0 +1,10 @@
+# ServiceAccount for review runners of public repositories.
+# Receives AWS credentials via an EKS Pod Identity Association
+# (bedrock-review-runner -> mall-apne2-mgmt-bedrock-review-runner), a role that can only
+# invoke Anthropic models on Bedrock. Public-repo runners must not use claude-runner,
+# whose role also carries S3, ECR, ECS, CDK deploy and Secrets Manager access.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bedrock-review-runner
+  namespace: actions-runner-system

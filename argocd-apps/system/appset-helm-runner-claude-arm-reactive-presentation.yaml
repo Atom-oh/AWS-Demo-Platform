@@ -3,7 +3,8 @@ kind: ApplicationSet
 metadata:
   name: helm-runner-claude-arm-reactive-presentation
   # Claude PR review for the public repo Atom-oh/reactive_presentation.
-  # Single-model review: no panel API keys are mounted on these runners.
+  # Single-model review: no panel API keys are mounted on these runners, and the pods
+  # run as bedrock-review-runner, whose role can only invoke Anthropic models on Bedrock.
   namespace: argocd
 spec:
   generators:
@@ -52,7 +53,8 @@ spec:
                 annotations:
                   karpenter.sh/do-not-disrupt: "true"
               spec:
-                serviceAccountName: claude-runner
+                # Bedrock-only identity: this repo is public (see bedrock-review-runner-sa.yaml).
+                serviceAccountName: bedrock-review-runner
                 nodeSelector:
                   kubernetes.io/arch: arm64
                 containers:

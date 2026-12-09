@@ -503,4 +503,63 @@ resource "aws_eks_pod_identity_association" "ci_runner" {
   depends_on = [module.eks]
 }
 
+# Review runner for public repositories: Bedrock invoke on Anthropic models only.
+# Public repos (reactive_presentation) must not get the ci_runner role, which also
+# carries S3, ECR, ECS, CDK deploy and Secrets Manager access.
+resource "aws_iam_role" "bedrock_review_runner" {
+  name = "mall-apne2-mgmt-bedrock-review-runner"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Service = "pods.eks.amazonaws.com"
+      }
+      Action = ["sts:AssumeRole", "sts:TagSession"]
+    }]
+  })
+
+  tags = merge(var.tags, { Name = "mall-apne2-mgmt-bedrock-review-runner" })
+}
+
+resource "aws_iam_role_policy" "bedrock_review_runner" {
+  name = "bedrock-invoke-anthropic"
+  role = aws_iam_role.bedrock_review_runner.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "bedrock:InvokeModel",
+          "bedrock:InvokeModelWithResponseStream",
+        ]
+        Resource = [
+          "arn:aws:bedrock:*::foundation-model/anthropic.claude-*",
+          "arn:aws:bedrock:*:${data.aws_caller_identity.current.account_id}:inference-profile/*.anthropic.claude-*",
+        ]
+      },
+      {
+        # Claude Code resolves inference profiles at startup.
+        Effect   = "Allow"
+        Action   = ["bedrock:GetInferenceProfile", "bedrock:ListInferenceProfiles"]
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_eks_pod_identity_association" "bedrock_review_runner" {
+  cluster_name    = "mall-apne2-mgmt"
+  namespace       = "actions-runner-system"
+  service_account = "bedrock-review-runner"
+  role_arn        = aws_iam_role.bedrock_review_runner.arn
+
+  tags = merge(var.tags, { Name = "bedrock-review-runner" })
+
+  depends_on = [module.eks]
+}
+
 # apply: post-#38 runner infra (Atlantis). See PR body for sequence.
