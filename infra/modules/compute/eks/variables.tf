@@ -109,11 +109,11 @@ variable "addon_versions" {
     eks_pod_identity_agent = string
   })
   default = {
-    vpc_cni                = "v1.21.1-eksbuild.3"
+    vpc_cni                = "v1.22.3-eksbuild.1"
     coredns                = "v1.13.2-eksbuild.3"
-    kube_proxy             = "v1.35.0-eksbuild.2"
+    kube_proxy             = "v1.36.0-eksbuild.9"
     ebs_csi_driver         = "v1.56.0-eksbuild.1"
-    eks_pod_identity_agent = "v1.3.7-eksbuild.2"
+    eks_pod_identity_agent = "v1.3.10-eksbuild.3"
   }
 }
 
