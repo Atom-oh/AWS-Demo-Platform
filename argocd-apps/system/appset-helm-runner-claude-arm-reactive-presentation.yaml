@@ -22,6 +22,8 @@ spec:
         repoURL: ghcr.io/actions/actions-runner-controller-charts
         targetRevision: 0.10.1
         helm:
+          # Application name '{{name}}'-suffixed is 55 chars; Helm release names cap at 53.
+          releaseName: 'runner-claude-arm-rp-{{name}}'
           valuesObject:
             githubConfigUrl: https://github.com/Atom-oh/reactive_presentation
             githubConfigSecret: github-app-secret
