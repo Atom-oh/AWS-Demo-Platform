@@ -1,0 +1,107 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: helm-runner-bedrock-review
+  # Claude PR review runners on Bedrock, one scale set per listed repository.
+  # Runners use the stock actions-runner image (anthropics/claude-code-action installs its
+  # own CLI) and the bedrock-review-runner identity, whose role can only invoke Anthropic
+  # models on Bedrock (see k8s/system/actions-runner/bedrock-review-runner-sa.yaml).
+  # No panel API keys, docker-in-docker or deploy permissions are mounted.
+  # To onboard a repository: install the ARC GitHub App on it, add an element below,
+  # and point its review workflow at runs-on: <short>-bedrock-review.
+  namespace: argocd
+spec:
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  cluster-name: mall-apne2-mgmt
+          - list:
+              elements:
+                # short: scale-set label prefix; keep it <= 30 chars (Helm release names cap at 53).
+                - repo: AgenticAI-Platform
+                  short: agenticai-platform
+                - repo: atom-oh.github.io
+                  short: atom-oh-github-io
+                - repo: cc-on-bedrock
+                  short: cc-on-bedrock
+                - repo: eks-hybrid-demo
+                  short: eks-hybrid-demo
+                - repo: moa
+                  short: moa
+                - repo: photo-album
+                  short: photo-album
+  template:
+    metadata:
+      name: 'runner-review-{{short}}-{{name}}'
+    spec:
+      project: default
+      source:
+        chart: gha-runner-scale-set
+        repoURL: ghcr.io/actions/actions-runner-controller-charts
+        targetRevision: 0.10.1
+        helm:
+          releaseName: 'runner-review-{{short}}'
+          valuesObject:
+            githubConfigUrl: 'https://github.com/Atom-oh/{{repo}}'
+            githubConfigSecret: github-app-secret
+            controllerServiceAccount:
+              name: arc-controller-mall-apne2-mgmt-gha-rs-controller
+              namespace: actions-runner-system
+            runnerScaleSetName: '{{short}}-bedrock-review'
+            minRunners: 0
+            maxRunners: 3
+            listenerTemplate:
+              spec:
+                containers:
+                  - name: listener
+                    resources:
+                      requests:
+                        cpu: 50m
+                        memory: 64Mi
+                      limits:
+                        cpu: 200m
+                        memory: 256Mi
+                tolerations:
+                  - key: workload-type
+                    value: platform
+                    effect: NoSchedule
+                nodeSelector:
+                  node-pool: platform
+            template:
+              metadata:
+                annotations:
+                  karpenter.sh/do-not-disrupt: "true"
+              spec:
+                serviceAccountName: bedrock-review-runner
+                nodeSelector:
+                  kubernetes.io/arch: arm64
+                containers:
+                  - name: runner
+                    image: ghcr.io/actions/actions-runner:latest
+                    command: ["/home/runner/run.sh"]
+                    resources:
+                      requests:
+                        cpu: "1"
+                        memory: 2Gi
+                tolerations:
+                  - key: workload-type
+                    value: ci-runner
+                    effect: NoSchedule
+      destination:
+        server: '{{server}}'
+        namespace: actions-runner-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
