@@ -19,7 +19,7 @@ Versions come from manifests; release tags do not prove runtime state.
    Preserve decision rationale; original code transcripts remain in Git history.
 5. Update README/changelog where behavior changed. Do not add bilingual copies.
 6. Regenerate root `AGENTS.md` from `CLAUDE.md` with `/co-agent:sync-context` and
-   validate its marker/hash, secret scan and 12 KiB CI input budget. Preserve the
-   local Kiro bridge; CI supplies the base digest explicitly.
+   validate its marker/hash, secret scan and 12 KiB budget. Preserve the
+   local Kiro bridge; CI review reads `CLAUDE.md` from the base checkout instead.
 7. Check links, English-only prose and relevant repository tests. Report skipped
    checks and unsupported runtime claims, rather than assigning a passing grade.

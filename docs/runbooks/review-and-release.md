@@ -22,14 +22,11 @@ or every described check are already enforced by automation.
 
 ## Interpret the current AI workflow
 
-`.github/workflows/pr-review.yml` runs the applicable specialist roles under
-ADR-020. Complete clean results use a deterministic summary; blocking candidates
-and uncertainty require chair adjudication. Failed required coverage produces
-FAIL and cannot be waived by the chair. Model IDs and invocation settings live in
-`scripts/pr-review/`, the workflow and runner configuration. See the
-[current PR review contract](../pr-review.md) for input provenance, slot names and
-implemented coverage limits. Local steering does not load CI Kiro context; the
-preparation script explicitly supplies base-SHA `AGENTS.md`.
+`.github/workflows/pr-review.yml` runs one Claude review on Bedrock under ADR-021
+and a gate job that fails unless the verdict is `PASSED`. `BLOCKED`, `INCOMPLETE`
+(diff over the review cap) and `UNAVAILABLE` (tooling failure) all fail the check.
+See the [current PR review contract](../pr-review.md) for inputs, trust boundaries
+and verdict meanings.
 
 Check three separate outcomes: did the model execute successfully, did it actually
 review the required scope, and did its findings survive verification?
@@ -44,14 +41,13 @@ findings against source and live evidence; neither severity labels nor a model
 majority establish facts on their own.
 
 The 2026-09-11 assessment observed absent main protections, green jobs with missing
-Kiro responses, and a coverage-only failure in the Grafana owner's repository.
-These are dated observations, not permanent settings. Verify current protection
+responses from the former panel, and a coverage-only failure in the Grafana owner's
+repository. These are dated observations, not permanent settings. Verify current protection
 and ruleset settings through GitHub before relying on enforcement.
 
 The [gate-hardening proposal](../superpowers/specs/2026-08-09-pr-review-gate-hardening-design.md)
-is historical design context. The current contract documents implemented scope,
-exit/coverage validation, current-HEAD publication checks and credential separation;
-do not infer additional controls or branch protection from the proposal. AI review
+is historical design context for the former panel. Do not infer additional controls
+or branch protection from it. AI review
 remains supplemental to deterministic checks and deployment evidence.
 
 ## Complete a PR

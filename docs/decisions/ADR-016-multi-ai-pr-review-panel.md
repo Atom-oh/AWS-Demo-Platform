@@ -117,4 +117,4 @@ ADR-015's three-empty-rows/empty-lens rule. Monthly quota exhaustion
 (`MONTHLY_REQUEST_COUNT`), at preflight or review time, is detected from stderr,
 not retried, and named in the comment; coverage floors keep deciding its
 severity, so a month-long outage warns rather than blocks.
-Procedures: [panel runbook](../runbooks/pr-review-panel.md).
+Procedures: the panel runbook, deleted with the panel (ADR-021); see Git history.

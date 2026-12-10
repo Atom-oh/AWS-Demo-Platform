@@ -1,34 +1,35 @@
 # PR review contract
 
-The current specialist protocol is defined in [specialist review](pr-review-specialists.md)
-and implemented by [.github/workflows/pr-review.yml](../.github/workflows/pr-review.yml)
-and [scripts/pr-review](../scripts/pr-review/). [ADR-020](decisions/ADR-020-specialist-review-protocol.md)
-replaces repeated L2-L5 reviews and permissive dropout thresholds. ADR-016 still
-owns shared context and runner images; ADR-015 still explains per-model job isolation.
+[.github/workflows/pr-review.yml](../.github/workflows/pr-review.yml) implements
+[ADR-021](decisions/ADR-021-claude-code-action-review.md): one
+`anthropics/claude-code-action` review on Bedrock (`global.anthropic.claude-opus-5-5`)
+followed by a gate job. ADR-021 supersedes ADR-020's specialist panel.
 
-## Project-specific inputs
+## Inputs and trust
 
-Same-repository PRs targeting `main` run trusted event-base scripts. Every job
-uses immutable base/head SHAs and the merge-base change boundary. Both revisions
-must contain `AGENTS.md`: nonempty, at most 12,288 bytes, and with a matching
-canonical-source hash when generated. `CLAUDE.md` cannot replace a missing digest.
-Missing, oversized or stale context blocks preparation. Only the
-base context instructs reviewers; candidate documents remain diff data. Local Kiro
-steering points to that digest, but CI explicitly embeds it because Kiro has no tools.
+- Same-repository PRs into `main` run the workflow from the base branch
+  (`pull_request_target`). `workflow_dispatch` with `pr_number` re-runs a review.
+- The job checks out the PR's base SHA. `.claude-pr-diff.txt` holds the complete
+  changed-file list and the filtered unified diff, fetched through the GitHub API.
+  Lockfiles, binaries and root-level build output are filtered out of the diff.
+- Only base files instruct the reviewer: root and module `CLAUDE.md`, ADRs and guides.
+  PR-head text, including changed documentation, is untrusted diff data.
+- Claude has Read, Grep and Glob only. The runner identity can only invoke Anthropic
+  models on Bedrock. The review job's GitHub token is read-only.
 
-The specialist path reviews complete approved Git source under the trusted BASE
-input-scope policy. Exclusions are recorded; prefixes never receive full credit. Oversize or incomplete input blocks. Four
-per-model jobs retain read-only GitHub permissions; the final job aggregates
-validated role artifacts and publishes. Its model subprocess receives no GitHub
-token. Native base scripts adopt a workflow change only after it merges.
+## Verdicts
 
-Kiro uses an explicit empty catalog and a fixed no-PR-data canary before each
-active model. `--trust-tools=` alone is not a no-tools control. Failed startup,
-model selection, provider or quota checks do not count as review completion.
-The existing runner provider configuration is retained.
-Both Kiro slots (`kiro-fable`, `kiro-sol`) run Kiro's `claude-opus-5.5`.
-`claude-self` runs Bedrock `global.anthropic.claude-opus-5-5`. `role_review.py` declares specialist model IDs; legacy
-`lib.sh` roster values apply only to legacy fixtures.
+The gate job upserts one comment marked `<!-- ai-code-review -->` for the reviewed
+head SHA and fails the `AI Code Review` check unless the status is `PASSED`.
+
+| Status | Meaning |
+| --- | --- |
+| `PASSED` | No CRITICAL or MAJOR finding |
+| `BLOCKED` | At least one CRITICAL or MAJOR finding |
+| `INCOMPLETE` | Filtered diff exceeded 8,000 lines; part of the change was not reviewed |
+| `UNAVAILABLE` | Action error, max turns or schema-mismatched output: a tooling failure, not a code judgment |
+
+If the head moves during a review, the gate does not post the stale comment.
 
 ## Review evidence
 
@@ -39,24 +40,21 @@ requires separate observations. Accepted non-production trade-offs remain valid
 unless a change worsens them.
 
 Use [ADR applicability](decisions/README.md), current module guides and scoped
-runbooks. Historical designs and partially superseded decisions do not create
-new requirements. Developer documentation, comments and reviews are English;
+runbooks. Historical designs and superseded decisions do not create new
+requirements. Developer documentation, comments and reviews are English;
 localized dashboard strings and their assertions may remain Korean.
 
-Before merge check current-head AI findings and inline comments, complete required
-coverage, relevant tests, actual branch rules and the intended integration path.
-A green job or a generic PASS is insufficient. Follow [review and release](runbooks/review-and-release.md)
-and preserve quotas and required gates. Remaining safeguards in the old
-[gate-hardening proposal](superpowers/specs/2026-08-09-pr-review-gate-hardening-design.md)
-are proposals unless evidenced by implementation.
+Before merge, check the current-head verdict and inline comments, relevant tests,
+actual branch rules and the intended integration path. A green job alone is
+insufficient. Follow [review and release](runbooks/review-and-release.md).
 
-## Verification
+## Operations
 
-Run `bash tests/run-all.sh` and
-`python3 -m unittest discover -s scripts/pr-review -p 'test_*role*.py' -v`.
-Offline subprocess tests use fake CLIs and spend no model credits. They establish
-protocol behavior, not provider availability or review quality. Revalidate the
-installed CLI after changes and inspect exact-head live artifacts before merge.
-
-Startup checks and explicit no-tools profiles preserve the protections documented
-in [the review runbook](runbooks/pr-review-panel.md); selected-role failures block.
+- Runner: the `aws-demo-platform-bedrock-review` scale set in
+  `argocd-apps/system/appset-helm-runner-bedrock-review.yaml` runs the stock
+  `actions-runner` image with the `bedrock-review-runner` Pod Identity.
+- `UNAVAILABLE`: read the run log for the Bedrock or action error, then re-run the
+  workflow. Do not edit the workflow simply to turn the check green.
+- `INCOMPLETE`: split the PR, or merge only after an explicit human review.
+- A workflow change takes effect for later PRs only after it merges, because
+  `pull_request_target` evaluates the base branch.
