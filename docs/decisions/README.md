@@ -17,19 +17,19 @@ Historical names, cost estimates and catalog probes are not current guarantees.
 | [008](ADR-008-cross-region-bedrock-privatelink.md) | Historical private Bedrock network | Fully superseded by ADR-009; removed module |
 | [009](ADR-009-revert-bedrock-privatelink-to-public-path.md) | Revert that dedicated network | Public egress decision; not a model/region pin |
 | [010](ADR-010-bedrock-account-data-retention-for-fable-mythos.md) | Recorded account retention posture | Verify current account/endpoint before diagnosis or change |
-| [011](ADR-011-pr-review-kiro-roster-gpt55-drop-v3.md) | Kiro CLI route without `--v3` | Models amended by 013/014/015 |
+| [011](ADR-011-pr-review-kiro-roster-gpt55-drop-v3.md) | Kiro CLI route without `--v3` | Models amended by 013/014/015; review pipeline superseded by 021 |
 | [012](ADR-012-ai-trader-web-oidc-plan-apply-split.md) | External ai-trader-web plan/apply trust split | This repo owns IAM; external workflow/protections need verification |
-| [013](ADR-013-pr-review-gpt56-model-bump.md) | Independent Codex/Kiro access paths | Original model IDs superseded; see PR review map |
-| [014](ADR-014-pr-review-opus5-model-bump.md) | Anthropic selections and catalog recovery | Dated updates; Kiro aliases differ from Bedrock IDs |
-| [015](ADR-015-pr-review-per-model-parallel-jobs.md) | Per-model job isolation and artifacts | Supersedes 016's topology; matrix and dropout floor superseded by 020 |
-| [016](ADR-016-multi-ai-pr-review-panel.md) | Shared context and runner-image ownership | Topology/roster amended by 015; repeated lenses and unconditional chair amended by 020 |
+| [013](ADR-013-pr-review-gpt56-model-bump.md) | Independent Codex/Kiro access paths | Original model IDs superseded; review pipeline superseded by 021 |
+| [014](ADR-014-pr-review-opus5-model-bump.md) | Anthropic selections and catalog recovery | Dated updates; review pipeline superseded by 021 |
+| [015](ADR-015-pr-review-per-model-parallel-jobs.md) | Per-model job isolation and artifacts | Superseded by 021 |
+| [016](ADR-016-multi-ai-pr-review-panel.md) | Shared context and runner-image ownership | Panel topology and CI digest delivery superseded by 021; runner-image ownership still applies |
 | [017](ADR-017-demo-scale-job-operation.md) | Async scale and HPA restoration | Accepted partial-failure limits; inspect before next off cycle |
 | [018](ADR-018-grafana-private-origin.md) | Grafana private path and credential rollout | Split repo/state ownership and producer-first readiness |
 | [019](ADR-019-externally-managed-projects.md) | Registration without resource control | External management enforced by API, worker and UI |
-| [020](ADR-020-specialist-review-protocol.md) | Specialist responsibilities, strict coverage and conditional chair | Supersedes repeated lens matrix and permissive dropout floor |
+| [020](ADR-020-specialist-review-protocol.md) | Former specialist panel | Superseded by 021 |
+| [021](ADR-021-claude-code-action-review.md) | Single-model PR review on Bedrock | Current; see [PR review](../pr-review.md) |
 
-[Specialist review](../pr-review-specialists.md) maps slots and responsibilities.
-[PR review](../pr-review.md) defines trusted inputs and current coverage.
+[PR review](../pr-review.md) defines trusted inputs and verdicts.
 [Review and release](../runbooks/review-and-release.md) defines
 operator checks. [Historical specs/plans](../superpowers/) are not additional merge
 gates; the August review hardening spec remains a proposal where not implemented.
