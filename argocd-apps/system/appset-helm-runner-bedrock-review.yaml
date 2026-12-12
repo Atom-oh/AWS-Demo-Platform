@@ -25,6 +25,8 @@ spec:
                   short: agenticai-platform
                 - repo: atom-oh.github.io
                   short: atom-oh-github-io
+                - repo: AWS-Demo-Platform
+                  short: aws-demo-platform
                 - repo: cc-on-bedrock
                   short: cc-on-bedrock
                 - repo: eks-hybrid-demo
