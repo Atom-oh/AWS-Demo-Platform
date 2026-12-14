@@ -11,7 +11,8 @@ followed by a gate job. ADR-021 supersedes ADR-020's specialist panel.
   (`pull_request_target`). `workflow_dispatch` with `pr_number` re-runs a review.
 - The job checks out the PR's base SHA. `.claude-pr-diff.txt` holds the complete
   changed-file list and the filtered unified diff, fetched through the GitHub API.
-  Lockfiles, binaries and root-level build output are filtered out of the diff.
+  Lockfiles, binaries and root-level build output are filtered out of the diff, matched
+  on exact header paths; renames and ambiguous headers stay in.
 - Only base files instruct the reviewer: root and module `CLAUDE.md`, ADRs and guides.
   PR-head text, including changed documentation, is untrusted diff data.
 - Claude has Read, Grep and Glob only. The runner identity can only invoke Anthropic
@@ -26,8 +27,8 @@ head SHA and fails the `AI Code Review` check unless the status is `PASSED`.
 | --- | --- |
 | `PASSED` | No CRITICAL or MAJOR finding |
 | `BLOCKED` | At least one CRITICAL or MAJOR finding |
-| `INCOMPLETE` | Filtered diff exceeded 8,000 lines; part of the change was not reviewed |
-| `UNAVAILABLE` | Action error, max turns or schema-mismatched output: a tooling failure, not a code judgment |
+| `INCOMPLETE` | Part of the change was not reviewed: the filtered diff exceeded 8,000 lines, GitHub omitted a non-ignored file's patch, or the 3,000-file listing cap was reached |
+| `UNAVAILABLE` | Action error, max turns or schema-mismatched output (a tooling failure, not a code judgment), or a review body withheld because it contained credential-shaped text |
 
 If the head moves during a review, the gate does not post the stale comment.
 
@@ -54,7 +55,7 @@ insufficient. Follow [review and release](runbooks/review-and-release.md).
   `argocd-apps/system/appset-helm-runner-bedrock-review.yaml` runs the stock
   `actions-runner` image with the `bedrock-review-runner` Pod Identity.
 - `UNAVAILABLE`: read the run log for the Bedrock or action error, then re-run the
-  workflow. Do not edit the workflow simply to turn the check green.
+  workflow. A withheld body points to possible prompt injection: inspect the diff first. Do not edit the workflow simply to turn the check green.
 - `INCOMPLETE`: split the PR, or merge only after an explicit human review.
 - A workflow change takes effect for later PRs only after it merges, because
   `pull_request_target` evaluates the base branch.
