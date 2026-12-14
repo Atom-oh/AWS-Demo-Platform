@@ -11,11 +11,9 @@ running the latest image.
 | Module `CLAUDE.md` files | Scoped implementation, state ownership and commands |
 | [Architecture](architecture.md) | Current component boundaries, routing and ownership |
 | [Developer onboarding](onboarding.md) | Local setup and development workflow |
-| [PR review contract](pr-review.md) | Current input delivery, coverage limits and false-positive checks |
-| [Specialist PR review](pr-review-specialists.md) | Model/role mapping, routing, coverage and conditional synthesis |
+| [PR review contract](pr-review.md) | Review inputs, trust boundaries, verdicts and operations |
 | [Review and release](runbooks/review-and-release.md) | Evidence required around review, deployment and removal |
 | [ai-trader review runner](runbooks/ai-trader-review-runner.md) | Dedicated CLI compatibility pin, retained image evidence and recovery |
-| [PR-review panel](runbooks/pr-review-panel.md) | Specialist failure diagnosis, Kiro readiness and credential recovery |
 | [oh-my-cloud-skills Kiro bridge](runbooks/ohmy-kiro-runtime-compat.md) | Immutable launcher producer, separate consumer activation, revision retention and recovery |
 | [Grafana operations](runbooks/grafana-private-ingress.md) | Private ingress and managed administrator lifecycle |
 | [Dashboard rollout](runbooks/dashboard-public-deploy-execution.md) | Current rollout and verification procedure, with a dated initial-deployment record |
@@ -32,16 +30,14 @@ Edit root `CLAUDE.md` first when repository-wide context changes. Then invoke
 co-agent-marked generated file is replaced. The marker records the source SHA and
 generation date; the installed co-agent `check_ai_context.py` checks freshness,
 size and possible secrets. The validator does not check semantic completeness,
-so review the summary against the source too. CI validates both base and candidate
-digests against a 12-KiB delivery cap, stricter than the generator's 32-KiB cap;
-only base content is supplied to reviewers. The harness checks the tracked digest.
+so review the summary against the source too. Keep the digest within 12 KiB,
+stricter than the generator's 32-KiB cap. The harness checks the tracked digest.
 The marker is the first 12 hexadecimal characters of SHA-256 over the UTF-8
 `CLAUDE.md` text, so freshness can also be checked without an installed plugin.
 
-Local Kiro steering points at `AGENTS.md`; CI Kiro runs in an isolated directory
-without read tools. `prepare-inputs.sh` explicitly fetches the digest at the event's
-base SHA and supplies it to applicable specialists and conditional adjudication. PR-head instructions remain
-untrusted diff data. The local bridge alone cannot supply CI context.
+Local Kiro steering points at `AGENTS.md`. CI review (ADR-021) does not use the
+digest: Claude reads `CLAUDE.md` and module guides from the PR's base checkout, and
+PR-head instructions remain untrusted diff data.
 
 Keep generated guidance concise and point to module guides rather than duplicating
 every implementation detail. Never include credential

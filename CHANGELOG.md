@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a documentation map and review/release runbook separating code review, plans, producer readiness and public runtime verification.
 
 ### Changed
+- Replaced the Codex/Kiro/Claude specialist review panel with a single `anthropics/claude-code-action` review on Bedrock Opus 5.5, run on the stock runner image with the Bedrock-only `bedrock-review-runner` identity (ADR-021 supersedes ADR-020). The panel scripts are deleted in a follow-up PR.
 - Made the project table the default with attention/name/account ordering, optional cards, selected bulk on/off and fixed confirmation scope (PR #107).
 - Added a queue with up to four concurrent client attempts, per-project lifecycle/scale locks and batch results with failed-item retry. Results and locks survive dashboard refresh and drawer/view changes while the page remains mounted; they are not restored after a browser reload.
 - Refined responsive search/facets, accessible detail/scale controls, request-order protection and qualified HPA restoration guidance in PR #103; PR #107 extends that interface with multi-project operations.

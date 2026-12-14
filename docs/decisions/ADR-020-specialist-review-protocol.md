@@ -2,6 +2,9 @@
 
 ## Status
 
+Superseded 2026-12-10 by [ADR-021](ADR-021-claude-code-action-review.md), which
+replaces the specialist panel with a single claude-code-action review.
+
 Accepted 2026-09-13. Supersedes ADR-015's four-lenses-per-model rule and dropout
 floor, and ADR-016's unconditional chair call. Their trusted-context, job isolation,
 artifact and runner ownership decisions remain applicable.
@@ -37,7 +40,8 @@ artifacts permit later comparison; no wall-clock reduction is claimed yet.
 The common input bound remains explicit and fail-closed. Larger changes must be split into separately reviewable PRs; a new chunk
 coordinator requires its own reviewed implementation.
 
-See [specialist review](../pr-review-specialists.md) for current limits, model
+The specialist review guide (deleted with the panel under ADR-021; see Git history)
+documented limits, model
 aliases, artifact validation and verification commands. Legacy entrypoints are
 retained for regression fixtures and are not the workflow's selected protocol.
 
