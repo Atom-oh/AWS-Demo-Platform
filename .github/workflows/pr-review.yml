@@ -94,7 +94,11 @@ jobs:
           filtered="$RUNNER_TEMP/pr-diff-filtered.txt"
           files="$RUNNER_TEMP/pr-files.txt"
           out="$GITHUB_WORKSPACE/.claude-pr-diff.txt"
+          nopatch="$RUNNER_TEMP/pr-nopatch.txt"
+          # Paths dropped from the diff: lockfiles, root-level build output, binaries.
+          IGNORE_RE='(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.lock|uv\.lock|Cargo\.lock|go\.sum|bun\.lockb)$|^(node_modules|dist|out|build)/|\.(png|jpe?g|gif|webp|ico|pdf|pptx|docx|xlsx|zip|gz|vsix|woff2?)$|\.terraform\.lock\.hcl$'
           : > "$files"
+          : > "$nopatch"
           page=1
           while :; do
             chunk=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
@@ -112,18 +116,28 @@ jobs:
                 "$api/files?per_page=100&page=$page")
               [ "$(jq length <<<"$chunk")" -eq 0 ] && break
               jq -r '.[] | "diff --git a/\(.filename) b/\(.filename)\n--- a/\(.previous_filename // .filename)\n+++ b/\(.filename)\n\(.patch // "(patch omitted by GitHub: binary or too large)")"' <<<"$chunk" >> "$raw"
+              jq -r '.[] | select(.patch == null and .status != "removed") | .filename' <<<"$chunk" >> "$nopatch"
               page=$((page + 1))
             done
           fi
-          awk '
-            function clean(p) { sub(/^a\//, "", p); sub(/^b\//, "", p); return p }
-            function ignored(p) {
-              return (p ~ /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.lock|uv\.lock|Cargo\.lock|go\.sum|bun\.lockb)$/) ||
-                     (p ~ /^(node_modules|dist|out|build)\//) ||
-                     (p ~ /\.(png|jpe?g|gif|webp|ico|pdf|pptx|docx|xlsx|zip|gz|vsix|woff2?)$/) ||
-                     (p ~ /\.terraform\.lock\.hcl$/)
+          # A file without a patch is unreviewed unless the filter below would drop it anyway.
+          unreviewed=$(grep -Ev "$IGNORE_RE" "$nopatch" || true)
+          incomplete=false
+          if [ -n "$unreviewed" ] || [ "$(wc -l < "$files")" -ge 3000 ]; then
+            incomplete=true
+          fi
+          # Skip a file only when its header is exactly "diff --git a/P b/P" and P matches the
+          # ignore list. Renames and quoted or otherwise ambiguous headers stay in the diff.
+          # ENVIRON, not -v: awk -v would unescape the regex backslashes.
+          IGNORE_RE="$IGNORE_RE" awk '
+            BEGIN { re = ENVIRON["IGNORE_RE"] }
+            /^diff --git / {
+              s = substr($0, 12); n = length(s); skip = 0
+              if (n % 2 == 1 && substr(s, 1, 2) == "a/") {
+                L = (n - 5) / 2; p = substr(s, 3, L)
+                if (substr(s, L + 3) == " b/" p && p ~ re) skip = 1
+              }
             }
-            /^diff --git/ { skip = ignored(clean($3)) && ignored(clean($4)) }
             !skip
           ' "$raw" > "$filtered"
           total=$(wc -l < "$filtered")
@@ -132,7 +146,11 @@ jobs:
             echo "Changed files (status<TAB>path), complete list:"
             cat "$files"
             echo
-            if [ "$total" -gt "$MAX_DIFF_LINES" ]; then
+            if [ "$incomplete" = "true" ]; then
+              echo "WARNING: GitHub omitted the patch for these files (or the 3000-file listing cap was reached); the review is partial:"
+              printf '%s\n' "$unreviewed"
+              echo "truncated=true" >> "$GITHUB_OUTPUT"
+            elif [ "$total" -gt "$MAX_DIFF_LINES" ]; then
               echo "WARNING: diff truncated to the first ${MAX_DIFF_LINES} lines; the review is partial."
               echo "truncated=true" >> "$GITHUB_OUTPUT"
             else
@@ -234,17 +252,33 @@ jobs:
             status=$(jq -r '.status // ""' <<<"$STRUCTURED_OUTPUT")
             review=$(jq -r '.body // ""' <<<"$STRUCTURED_OUTPUT")
           fi
+          # The body becomes a PR comment: refuse it if it echoes a credential.
+          leak=false
+          for v in "${AWS_ACCESS_KEY_ID:-}" "${AWS_SECRET_ACCESS_KEY:-}" "${AWS_SESSION_TOKEN:-}"; do
+            if [ -n "$v" ] && [[ "$review" == *"$v"* ]]; then leak=true; fi
+          done
+          if grep -Eq '(AKIA|ASIA)[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}' <<<"$review"; then
+            leak=true
+          fi
+          if [ "$leak" = "true" ]; then
+            status=""
+            echo "::error::Review body contained credential-shaped text; it was not published."
+          fi
           if [ "$TRUNCATED" = "true" ] && [ "$status" = "PASSED" ]; then
             status="INCOMPLETE"
           fi
           case "$status" in
-            INCOMPLETE) badge="**Status: INCOMPLETE** — the diff exceeded ${MAX_DIFF_LINES} lines, so part of it was not reviewed; split the PR or merge with an explicit human review" ;;
+            INCOMPLETE) badge="**Status: INCOMPLETE** — part of the diff was not reviewed (over ${MAX_DIFF_LINES} lines, or GitHub omitted patches); split the PR or merge with an explicit human review" ;;
             PASSED) badge="**Status: PASSED** — no blocking findings" ;;
             BLOCKED) badge="**Status: BLOCKED** — CRITICAL/MAJOR findings must be resolved" ;;
             *)
               status="UNAVAILABLE"
               badge="**Status: UNAVAILABLE** — the review did not produce a verdict (step outcome: ${CLAUDE_OUTCOME:-skipped}); re-run the workflow"
-              review="The Claude step failed or returned empty/schema-mismatched output (Bedrock error, max turns or action contract change). This is a tooling failure, not a code judgment; see the run log."
+              if [ "$leak" = "true" ]; then
+                review="The review body contained credential-shaped text and was withheld. Treat the diff as a possible prompt-injection attempt and inspect it before re-running."
+              else
+                review="The Claude step failed or returned empty/schema-mismatched output (Bedrock error, max turns or action contract change). This is a tooling failure, not a code judgment; see the run log."
+              fi
               ;;
           esac
           file="$RUNNER_TEMP/ai-review-comment.md"
@@ -255,7 +289,7 @@ jobs:
             echo "$badge"
             echo
             if [ "$TRUNCATED" = "true" ]; then
-              echo "_Diff truncated to ${MAX_DIFF_LINES} lines: this review is partial._"
+              echo "_Diff incomplete (line cap or omitted patches): this review is partial._"
               echo
             fi
             printf '%s\n' "${review:-(no review body returned)}"

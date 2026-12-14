@@ -37,8 +37,10 @@ with a new decision rather than amend it.
   The job holds `contents: read` and `pull-requests: read`.
 - A separate gate job, the only job with `pull-requests: write`, upserts one PR
   comment for the reviewed head SHA. It fails unless the status is `PASSED`.
-  An action failure or empty output renders `UNAVAILABLE`. A filtered diff above
-  8,000 lines renders `INCOMPLETE`, because part of the change was not reviewed.
+  An action failure, empty output or a body containing credential-shaped text
+  renders `UNAVAILABLE`, and the body is not published. A filtered diff above
+  8,000 lines, a non-ignored file whose patch GitHub omitted, or the 3,000-file
+  listing cap renders `INCOMPLETE`, because part of the change was not reviewed.
 - Repository Actions policy 28464 allows `pull_request_target` for this workflow
   path. GitHub blocks that event on public repositories by default.
 
